@@ -33,6 +33,9 @@ public sealed class Tray
     private static readonly string[] MenuProperties = { "Version", "TextDirection", "Status", "IconThemePath" };
 
     private readonly Connection _bus;
+    /// <summary>What the desktop gave for the latest click, for the program that click starts. Used once.</summary>
+    public static string? ActivationToken { get; set; }
+
     private readonly Action _openWindow, _quit, _showPill;
     private readonly Action<string, int> _setDpiIndex;
     private readonly object _lock = new();
@@ -294,7 +297,10 @@ public sealed class Tray
             return;
         }
         // A plain click opens the menu (the panel does that itself). Middle click and the wheel show the pill.
-        if (member == "Activate") _openWindow();
+        // The panel hands over a token for the click before it calls Activate. The window needs it to be
+        // allowed in front of the others (see Front in the window program).
+        if (member == "ProvideXdgActivationToken" && request.SignatureAsString == "s") ActivationToken = request.GetBodyReader().ReadString();
+        else if (member == "Activate") _openWindow();
         else if (member is "SecondaryActivate" or "XAyatanaSecondaryActivate" or "Scroll") _showPill();
         ReplyEmpty(context);
     }
@@ -429,8 +435,14 @@ public sealed class Tray
             {
                 int id = reader.ReadInt32();
                 string kind = reader.ReadString();
+                reader.ReadVariantValue();
+                uint time = reader.ReadUInt32();
                 ReplyEmpty(context);
-                if (kind == "clicked") Find(menu, id)?.Click?.Invoke();
+                if (kind == "clicked")
+                {
+                    if (time != 0) ActivationToken = "mousetray_TIME" + time; // the time of the click, in the form a token carries it
+                    Find(menu, id)?.Click?.Invoke();
+                }
                 return;
             }
             case "EventGroup":
@@ -607,6 +619,7 @@ public sealed class Tray
           <property name="XAyatanaLabelGuide" type="s" access="read"/>
           <property name="XAyatanaOrderingIndex" type="u" access="read"/>
           <method name="ContextMenu"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
+          <method name="ProvideXdgActivationToken"><arg name="token" type="s" direction="in"/></method>
           <method name="Activate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
           <method name="SecondaryActivate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
           <method name="XAyatanaSecondaryActivate"><arg name="timestamp" type="u" direction="in"/></method>

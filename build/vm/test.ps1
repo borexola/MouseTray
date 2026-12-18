@@ -11,7 +11,7 @@ Copy-Item "$src\MouseTray.msi" $t
 function Msi($arguments) { $p = Start-Process msiexec -ArgumentList $arguments -Wait -PassThru; "  msiexec exit $($p.ExitCode)" }
 function Listed { @(Get-Package -Name MouseTray -ProviderName msi -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Version)" }) -join '; ' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);'
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);'
 # A real click of a mouse button at a place on the screen (2/4: left down/up, 8/16: right).
 function Click($x, $y, $down, $up) { [W.U]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 200; [W.U]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero) }
 function Shot($name) {
@@ -106,6 +106,16 @@ Start-Process "$app\mousetray-gui.exe"; Start-Sleep 2
 $p = Mine mousetray-gui
 "window processes after starting it twice: $($p.Count), memory $([int]($p[0].WorkingSet64 / 1MB)) MB"
 Shot 'window'
+# Starting it again must bring the open window to the front: minimised first, then behind another window.
+function FrontName { $id = 0; [W.U]::GetWindowThreadProcessId([W.U]::GetForegroundWindow(), [ref]$id) | Out-Null; (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName }
+[W.U]::ShowWindow($p[0].MainWindowHandle, 6) | Out-Null; Start-Sleep 2
+Start-Process "$app\mousetray-gui.exe"; Start-Sleep 4
+"minimised, then started again: still minimised $([W.U]::IsIconic($p[0].MainWindowHandle)), in front: $(FrontName)"
+$other = Start-Process notepad -PassThru; Start-Sleep 4
+"another window opened, in front: $(FrontName)"
+Start-Process "$app\mousetray-gui.exe"; Start-Sleep 4
+"started again: in front: $(FrontName), window processes $(@(Mine mousetray-gui).Count)"
+$other | Stop-Process -Force
 $p | Stop-Process -Force
 
 "--- install again over itself, with the tray app running (what an update does)"

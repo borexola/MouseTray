@@ -152,7 +152,15 @@ internal static class Program
                 Console.Error.WriteLine("the window is not installed: " + gui);
                 return;
             }
-            using var process = Process.Start(new ProcessStartInfo(gui) { UseShellExecute = false });
+            if (OperatingSystem.IsWindows()) WinApp.LetWindowComeToFront();
+            var start = new ProcessStartInfo(gui) { UseShellExecute = false };
+            if (Tray.ActivationToken is { Length: > 0 } token)
+            {
+                start.Environment["XDG_ACTIVATION_TOKEN"] = token;
+                start.Environment["DESKTOP_STARTUP_ID"] = token;
+                Tray.ActivationToken = null;
+            }
+            using var process = Process.Start(start);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {

@@ -253,6 +253,15 @@ internal static unsafe partial class WinApp
     /// <summary>A made-up mouse for <c>--demo</c>: low on charge, five DPI steps.</summary>
     private static readonly DeviceStatus DemoMouse = new("demo", "G502 X LIGHTSPEED (demo)", 3, true, new BatteryState(15, ChargeState.Discharging, false), 1600, new[] { 600, 800, 1600, 2400, 3200 }, 2);
 
+    [LibraryImport("user32")]
+    private static partial int AllowSetForegroundWindow(int processId);
+
+    /// <summary>
+    /// Passes on the right to come to the front, which Windows gives this program when its icon is clicked,
+    /// so that the window can raise itself when it is open already.
+    /// </summary>
+    public static void LetWindowComeToFront() => AllowSetForegroundWindow(-1);
+
     public static int Run(byte softwareId, Action openWindow, bool demo = false)
     {
         if (demo) return RunDemo(openWindow);

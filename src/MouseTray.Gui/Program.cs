@@ -33,7 +33,8 @@ internal static class Program
             }
             catch (IOException)
             {
-                return 0; // the window is open already
+                Front.Ask(); // the window is open already: bring it to the front
+                return 0;
             }
         }
 
@@ -69,7 +70,11 @@ internal sealed class App : Application
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
             }
             else if (Toast != null) desktop.MainWindow = new ToastWindow(Toast);
-            else desktop.MainWindow = new MainWindow(ScreenshotFolder);
+            else
+            {
+                desktop.MainWindow = new MainWindow(ScreenshotFolder);
+                if (ScreenshotFolder == null) Front.Listen(desktop.MainWindow);
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }
