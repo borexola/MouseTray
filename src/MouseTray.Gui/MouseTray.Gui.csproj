@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    mousetray-gui: the window. Started from the tray menu and gone again when closed, so the toolkit's
+    memory is only in use while someone is looking at it.
+  -->
+  <PropertyGroup>
+    <!-- "WinExe" keeps Windows from opening a console window with it; on Linux it changes nothing. -->
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>..\..\assets\icons\mousetray.ico</ApplicationIcon>
+    <AssemblyName>mousetray-gui</AssemblyName>
+    <RootNamespace>MouseTray.Gui</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <DebugType>none</DebugType>
+    <StripSymbols>true</StripSymbols>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MouseTray.Core\MouseTray.Core.csproj" />
+  </ItemGroup>
+
+</Project>

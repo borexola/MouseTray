@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything that needs no window and no D-Bus: HID++ over hidraw, device discovery, battery rules, profiles, settings. -->
+  <PropertyGroup>
+    <RootNamespace>MouseTray</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MouseTray.Core.Tests" />
+    <InternalsVisibleTo Include="mousetray" />
+  </ItemGroup>
+
+</Project>
