@@ -16,3 +16,5 @@ cd MouseTray-*-linux-x64
 The app tells you when a newer version is out.
 
 See the [README](https://github.com/borexola/MouseTray#readme) for what it does and what has been tried.
+
+Free for personal and other noncommercial use ([license](https://github.com/borexola/MouseTray/blob/main/LICENSE.md)). Commercial use needs a license from the author.

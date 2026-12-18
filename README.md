@@ -109,3 +109,8 @@ Linux. Settings are kept.
 - Profiles with per-axis DPI (newer formats) are shown as not editable.
 - Macros and lighting are left as they are; they cannot be edited here.
 - The window works on one device at a time: the first one that answers.
+
+## License
+
+Free for personal and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+Commercial use needs a license from the author: ask by [opening an issue](https://github.com/borexola/MouseTray/issues).
