@@ -42,7 +42,41 @@ public sealed class Notifier
         }
     }
 
-    public async Task<uint> NotifyAsync(uint replaces, string icon, string summary, string body, byte urgency)
+    private uint _updateNotice;
+    private string _updateUrl = "";
+
+    /// <summary>Says that a newer release is out. A click on it, or on its button, opens the download page.</summary>
+    public async Task ShowUpdateAsync(UpdateInfo update)
+    {
+        try
+        {
+            if (_updateNotice == 0)
+            {
+                await _bus.AddMatchAsync(
+                    new MatchRule { Type = MessageType.Signal, Interface = Service, Member = "ActionInvoked", Path = Path },
+                    static (Message m, object? _) =>
+                    {
+                        var r = m.GetBodyReader();
+                        return (r.ReadUInt32(), r.ReadString());
+                    },
+                    (Exception? ex, (uint Id, string Key) invoked, object? _, object? _) =>
+                    {
+                        if (ex == null && invoked.Id == _updateNotice && _updateUrl.Length > 0) Updates.Open(_updateUrl);
+                    },
+                    ObserverFlags.None);
+            }
+            _updateUrl = update.Url;
+            _updateNotice = await NotifyAsync(_updateNotice, "software-update-available", "MouseTray " + update.Version + " is out",
+                "You have " + Updates.Current + ". Click to open the download page.", 1, "default", "Open", "get", "Get it");
+        }
+        catch (Exception ex) when (ex is DBusException or InvalidOperationException or ObjectDisposedException)
+        {
+            Console.Error.WriteLine("notification failed: " + ex.Message);
+        }
+    }
+
+    /// <param name="actions">Pairs of a key and the text of its button; the key "default" is a click on the notification itself.</param>
+    public async Task<uint> NotifyAsync(uint replaces, string icon, string summary, string body, byte urgency, params string[] actions)
     {
         var writer = _bus.GetMessageWriter();
         writer.WriteMethodCallHeader(Service, Path, Service, "Notify", "susssasa{sv}i");
@@ -51,7 +85,9 @@ public sealed class Notifier
         writer.WriteString(icon);
         writer.WriteString(summary);
         writer.WriteString(body);
-        writer.WriteArrayEnd(writer.WriteArrayStart(DBusType.String)); // no buttons
+        var buttons = writer.WriteArrayStart(DBusType.String);
+        foreach (string action in actions) writer.WriteString(action);
+        writer.WriteArrayEnd(buttons);
         writer.WriteDictionary(new Dictionary<string, VariantValue>
         {
             ["urgency"] = VariantValue.Byte(urgency),      // 2 keeps it on screen until dismissed

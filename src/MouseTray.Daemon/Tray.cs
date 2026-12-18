@@ -124,6 +124,7 @@ public sealed class Tray
             label = LabelFor(main, settings);
         }
         _settings = settings;
+        _shown = devices;
         var menu = BuildMenu(visible);
 
         bool iconChanged, labelChanged, tipChanged;
@@ -181,6 +182,15 @@ public sealed class Tray
     private const int MenuIcon = 32; // drawn large; the menu scales it down to its own size
 
     private Settings _settings = new();
+    private IReadOnlyList<DeviceStatus> _shown = Array.Empty<DeviceStatus>();
+    private UpdateInfo? _update;
+
+    /// <summary>Adds a line to the menu that leads to a newer release.</summary>
+    public void SetUpdate(UpdateInfo? update)
+    {
+        _update = update;
+        Update(_shown, _settings);
+    }
 
     private MenuNode BuildMenu(IReadOnlyList<DeviceStatus> devices)
     {
@@ -239,6 +249,7 @@ public sealed class Tray
             }
         }
         Separator();
+        if (_update is { } update) Add(root, "Get version " + update.Version + "…", () => Updates.Open(update.Url));
         Add(root, "Open MouseTray…", _openWindow);
         Add(root, "Quit", _quit);
         return root;

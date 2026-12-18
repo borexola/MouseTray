@@ -106,6 +106,14 @@ internal static class Program
         watcher.Alert += (device, alert) => _ = notifier.ShowAsync(device, alert);
         await tray.StartAsync();
 
+        using var updates = new UpdateWatch(() => watcher.Settings);
+        updates.Available += (update, announce) =>
+        {
+            tray.SetUpdate(update);
+            if (announce) _ = notifier.ShowUpdateAsync(update);
+        };
+        updates.Start();
+
         var thread = new Thread(watcher.Run) { IsBackground = true, Name = "devices" };
         thread.Start();
 

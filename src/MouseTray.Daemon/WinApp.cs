@@ -221,6 +221,12 @@ internal static unsafe partial class WinApp
     private static IReadOnlyList<DeviceStatus> _devices = Array.Empty<DeviceStatus>();
     private static Settings _settings = new();
     private static readonly Queue<(string Title, string Text, uint Flags)> Notices = new();
+    private static UpdateInfo? _update;
+    private static bool _updateNoticeUp; // a click on the notification that is up opens the download page
+
+    /// <summary>Our own mark on a queued notice, taken off before Windows sees the flags.</summary>
+    private const uint UpdateNotice = 0x8000_0000;
+    private const uint BalloonClicked = 0x0405, BalloonGone = 0x0404;
 
     /// <summary>Lets "--status" and "--help" print to the console the program was started from.</summary>
     public static void UseParentConsole() => AttachConsole(0xFFFFFFFF);
@@ -285,6 +291,18 @@ internal static unsafe partial class WinApp
         };
         _watcher.Alert += OnAlert;
         ShowIcon();
+
+        using var updates = new UpdateWatch(() => _watcher.Settings);
+        updates.Available += (update, announce) =>
+        {
+            lock (Lock)
+            {
+                _update = update;
+                if (announce) Notices.Enqueue(("MouseTray " + update.Version + " is out", "You have " + Updates.Current + ". Click here to open the download page.", 1u | UpdateNotice));
+            }
+            if (announce) PostMessage(_window, WmNotify, 0, 0);
+        };
+        updates.Start();
 
         var thread = new Thread(_watcher.Run) { IsBackground = true, Name = "devices" };
         thread.Start();
@@ -359,6 +377,11 @@ internal static unsafe partial class WinApp
                     {
                         case WmLeftUp or WmLeftDouble: _openWindow(); break;
                         case WmMiddleUp: ShowPill(); break;
+                        case BalloonClicked:
+                            if (_updateNoticeUp && _update is { } clicked) Updates.Open(clicked.Url);
+                            _updateNoticeUp = false;
+                            break;
+                        case BalloonGone: _updateNoticeUp = false; break;
                         case WmRightUp or WmContextMenu: ShowMenu(); break;
                     }
                     return 0;
@@ -458,7 +481,8 @@ internal static unsafe partial class WinApp
             data.Flags = NifInfo;
             Copy(notice.Title, data.InfoTitle, 64);
             Copy(notice.Text, data.Info, 256); // an empty text takes the last one off the screen
-            data.InfoFlags = notice.Flags;
+            data.InfoFlags = notice.Flags & ~UpdateNotice;
+            _updateNoticeUp = (notice.Flags & UpdateNotice) != 0;
             ShellNotifyIcon(NimModify, &data);
         }
     }
@@ -533,6 +557,9 @@ internal static unsafe partial class WinApp
             AppendMenu(menu, MfString | MfPopup, (nuint)steps, label);
         }
         AppendMenu(menu, MfSeparator, 0, null);
+        UpdateInfo? update;
+        lock (Lock) update = _update;
+        if (update != null) AppendMenu(menu, MfString, Id(() => Updates.Open(update.Url)), "Get version " + update.Version + "…");
         AppendMenu(menu, MfString, Id(_openWindow), "Open MouseTray…");
         AppendMenu(menu, MfString, Id(() => PostMessage(_window, WmClose, 0, 0)), "Quit");
 

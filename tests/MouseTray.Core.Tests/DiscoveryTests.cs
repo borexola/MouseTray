@@ -34,6 +34,7 @@ public sealed class DiscoveryTests : IDisposable
     [Fact]
     public void A_mouse_on_a_receiver_is_reached_through_the_receivers_control_node()
     {
+        if (!OperatingSystem.IsLinux()) return; // the tree is a Linux one
         Add(Usb, "0003:046D:C547.0009", 7, "logitech-djreceiver", "0003:0000046D:0000C547", "Logitech USB Receiver", "usb-1/input0", PlainMouse);
         string receiver = Add(Usb, "0003:046D:C547.000B", 9, "logitech-djreceiver", "0003:0000046D:0000C547", "Logitech USB Receiver", "usb-1/input2", HidppOnly);
         Add(receiver, "0003:046D:409F.000C", 10, "logitech-hidpp-device", "0003:0000046D:0000409F", "Logitech G502 X LS", "usb-1/input2:1", HidppOnly, "aa-bb");
@@ -52,6 +53,7 @@ public sealed class DiscoveryTests : IDisposable
     [Fact]
     public void A_mouse_on_its_cable_is_reached_directly()
     {
+        if (!OperatingSystem.IsLinux()) return; // the tree is a Linux one
         Add(Usb, "0003:046D:C099.0010", 3, "hid-generic", "0003:0000046D:0000C099", "Logitech G502 X", "usb-2/input0", PlainMouse);
         Add(Usb, "0003:046D:C099.0011", 4, "logitech-hidpp-device", "0003:0000046D:0000C099", "Logitech G502 X", "usb-2/input1", HidppOnly);
 
@@ -64,6 +66,7 @@ public sealed class DiscoveryTests : IDisposable
     [Fact]
     public void Other_makers_and_an_empty_receiver_give_nothing()
     {
+        if (!OperatingSystem.IsLinux()) return; // the tree is a Linux one
         Add(Usb, "0003:1B1C:0C1A.0002", 2, "hid-generic", "0003:00001B1C:00000C1A", "Other device", "usb-3/input0", HidppOnly);
         Add(Usb, "0003:046D:C547.000B", 9, "logitech-djreceiver", "0003:0000046D:0000C547", "Logitech USB Receiver", "usb-1/input2", HidppOnly);
 
@@ -73,6 +76,7 @@ public sealed class DiscoveryTests : IDisposable
     [Fact]
     public void A_missing_sysfs_gives_nothing()
     {
+        if (!OperatingSystem.IsLinux()) return; // the tree is a Linux one
         Assert.Empty(Discovery.Scan(Path.Combine(_root, "nope"), "/dev"));
     }
 }

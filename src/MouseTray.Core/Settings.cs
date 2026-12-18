@@ -31,6 +31,9 @@ public sealed class Settings
     /// <summary>Show a pill on the desktop for a moment when the DPI changes.</summary>
     public bool ShowDpiPopup { get; set; } = true;
 
+    /// <summary>Ask GitHub once a day whether there is a newer release, and say so when there is.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     /// <summary>
     /// "mouse" for a mouse that fills with the charge level, "outline" for a plain mouse in the panel's own style,
     /// "battery" for the desktop's battery icon.

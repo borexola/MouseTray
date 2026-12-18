@@ -1,4 +1,4 @@
-# Runs in the Windows test VM (see build/vm/run.sh). Tries the packaged build as a user would get it, saves
+# Runs in the Windows test VM (see build/vm/run.sh). Tries the installer as a user would get it, saves
 # pictures of what shows, and removes everything again. There is no Logitech device in the VM.
 $ErrorActionPreference = 'Continue'
 $src = '__STAGE__'
@@ -7,7 +7,9 @@ $out = "$src\out"
 $app = Join-Path $env:LOCALAPPDATA 'Programs\MouseTray'
 Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue
 New-Item $t, $out -ItemType Directory -Force | Out-Null
-Copy-Item "$src\mousetray.exe", "$src\mousetray-gui.exe", "$src\install.ps1", "$src\mousetray.ico" $t
+Copy-Item "$src\MouseTray.msi" $t
+function Msi($arguments) { $p = Start-Process msiexec -ArgumentList $arguments -Wait -PassThru; "  msiexec exit $($p.ExitCode)" }
+function Listed { @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'MouseTray' | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }) -join '; ' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);'
 # A real click of a mouse button at a place on the screen (2/4: left down/up, 8/16: right).
@@ -26,17 +28,22 @@ function Mine($name) { @(Get-Process $name -ErrorAction SilentlyContinue | Where
 function RunValue { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).MouseTray }
 
 "windows: $((Get-CimInstance Win32_OperatingSystem).Caption), user $env:USERNAME, session $((Get-Process -Id $PID).SessionId)"
-"--- version";  Say "$t\mousetray.exe" '--version'
-"--- hid";      Say "$t\mousetray.exe" '--hid'
-"--- status";   Say "$t\mousetray.exe" '--status --paths'
-
-"--- install"
-powershell -NoProfile -ExecutionPolicy Bypass -File "$t\install.ps1" 2>&1 | ForEach-Object { "  | $_" }
+"--- install (quiet, as this user, no elevation asked for by the installer)"
+Msi "/i `"$t\MouseTray.msi`" /qn /norestart /l*v `"$t\install.log`""
 Start-Sleep 4
 "files: $((Get-ChildItem $app -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', ')"
 "start menu entry: $(Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MouseTray.lnk'))"
 "run key: $(RunValue)"
 "settings folder: $(Test-Path "$env:APPDATA\MouseTray")"
+"listed in Installed apps: $(Listed)"
+"--- version";  Say "$app\mousetray.exe" '--version'
+"--- hid";      Say "$app\mousetray.exe" '--hid'
+"--- status";   Say "$app\mousetray.exe" '--status --paths'
+"--- update check, as if this were version 0.0.1, then as the version it is"
+Say "$app\mousetray-gui.exe" '--check-update 0.0.1'
+"  kept: $((Get-Content "$env:APPDATA\MouseTray\update.txt" -ErrorAction SilentlyContinue) -join ' | ')"
+Say "$app\mousetray-gui.exe" '--check-update'
+"  kept: $((Get-Content "$env:APPDATA\MouseTray\update.txt" -ErrorAction SilentlyContinue) -join ' | ')"
 $p = Mine mousetray
 "tray app running: $($p.Count), memory $([int]($p[0].WorkingSet64 / 1MB)) MB (private $([int]($p[0].PrivateMemorySize64 / 1MB)) MB)"
 Start-Process "$app\mousetray.exe"; Start-Sleep 2
@@ -85,9 +92,17 @@ $p = Mine mousetray-gui
 Shot 'window'
 $p | Stop-Process -Force
 
-"--- remove"
-powershell -NoProfile -ExecutionPolicy Bypass -File "$t\install.ps1" -Remove 2>&1 | ForEach-Object { "  | $_" }
+"--- install again over itself, with the tray app running (what an update does)"
+Start-Process "$app\mousetray.exe"; Start-Sleep 2
+Msi "/i `"$t\MouseTray.msi`" /qn /norestart"
+Start-Sleep 3
+"after it: tray app running $((Mine mousetray).Count), listed: $(Listed)"
+
+"--- remove, with the tray app and the window running"
+Start-Process "$app\mousetray-gui.exe"; Start-Sleep 4
+Msi "/x `"$t\MouseTray.msi`" /qn /norestart"
+Start-Sleep 2
 Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty $_.PSPath).ExecutablePath -like '*mousetray.exe' } | Remove-Item -Recurse -Force
 Remove-Item "$env:APPDATA\MouseTray" -Recurse -Force -ErrorAction SilentlyContinue
 Set-Location C:\; Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue
-"left behind: programs $(Test-Path $app), start menu entry $(Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MouseTray.lnk')), run key '$(RunValue)', settings $(Test-Path "$env:APPDATA\MouseTray"), test folder $(Test-Path $t), processes $(@(Get-Process mousetray, mousetray-gui -ErrorAction SilentlyContinue).Count)"
+"left behind: listed '$(Listed)', programs $(Test-Path $app), start menu entry $(Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MouseTray.lnk')), run key '$(RunValue)', settings $(Test-Path "$env:APPDATA\MouseTray"), test folder $(Test-Path $t), processes $(@(Get-Process mousetray, mousetray-gui -ErrorAction SilentlyContinue).Count)"

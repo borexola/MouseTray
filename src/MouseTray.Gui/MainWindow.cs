@@ -75,7 +75,7 @@ public sealed class MainWindow : Window
     private readonly Slider _low = PercentSlider(), _critical = PercentSlider();
     private readonly TextBlock _lowText = ValueText(), _criticalText = ValueText();
     private readonly NumericUpDown _remind = Ui.Number(0, 1440, 5, 150), _criticalRemind = Ui.Number(0, 1440, 5, 150);
-    private readonly ToggleSwitch _full = Ui.Switch(), _showPercent = Ui.Switch(), _showDpi = Ui.Switch(), _dpiPopup = Ui.Switch(), _autostart = Ui.Switch();
+    private readonly ToggleSwitch _full = Ui.Switch(), _showPercent = Ui.Switch(), _showDpi = Ui.Switch(), _dpiPopup = Ui.Switch(), _autostart = Ui.Switch(), _updates = Ui.Switch();
     private readonly Segmented _trayIcon = new();
 
     // which pages need a profile, and what to show instead when there is none
@@ -214,6 +214,17 @@ public sealed class MainWindow : Window
         device.Children.Add(brand);
         device.Children.Add(_sideName);
         device.Children.Add(_sideState);
+        if (_settings.CheckForUpdates && Updates.Known() is { } update)
+        {
+            var get = new Button
+            {
+                Content = "Version " + update.Version + " is out", FontSize = 12, Padding = new Thickness(10, 5), CornerRadius = new CornerRadius(14),
+                Margin = new Thickness(0, 10, 0, 0), Background = new SolidColorBrush(Ui.Good, 0.22),
+            };
+            ToolTip.SetTip(get, "Open the download page");
+            get.Click += (_, _) => Updates.Open(update.Url);
+            device.Children.Add(get);
+        }
 
         _profileBox.Margin = new Thickness(8, 0, 8, 4);
         _profileBox.Children.Add(new TextBlock { Text = "Profile being edited", FontSize = 12, Opacity = 0.65 });
@@ -341,7 +352,7 @@ public sealed class MainWindow : Window
         _critical.ValueChanged += (_, _) => SaveSettings();
         _remind.ValueChanged += (_, _) => SaveSettings();
         _criticalRemind.ValueChanged += (_, _) => SaveSettings();
-        foreach (var s in new[] { _full, _showPercent, _showDpi, _dpiPopup }) s.IsCheckedChanged += (_, _) => SaveSettings();
+        foreach (var s in new[] { _full, _showPercent, _showDpi, _dpiPopup, _updates }) s.IsCheckedChanged += (_, _) => SaveSettings();
         _trayIcon.Changed += _ => SaveSettings();
         _autostart.IsCheckedChanged += (_, _) =>
         {
@@ -377,7 +388,9 @@ public sealed class MainWindow : Window
             Ui.Section("On the desktop"),
             Ui.Card(Ui.Row("Show a pill when the DPI changes", "For a moment, at the bottom of the screen: the new DPI, the step and the battery. Middle-click the tray icon to see it any time.", _dpiPopup)),
             Ui.Section("Startup"),
-            Ui.Card(Ui.Row("Start MouseTray when I log in", "Only the tray icon. This window opens when you ask for it.", _autostart)),
+            Ui.Card(
+                Ui.Row("Start MouseTray when I log in", "Only the tray icon. This window opens when you ask for it.", _autostart),
+                Ui.Row("Tell me when there is a new version", "Asks GitHub once a day for the newest release. This is version " + Updates.Current + ".", _updates)),
         });
         return stack;
     }
@@ -397,6 +410,7 @@ public sealed class MainWindow : Window
         _showPercent.IsChecked = _settings.ShowPercent;
         _showDpi.IsChecked = _settings.ShowDpi;
         _dpiPopup.IsChecked = _settings.ShowDpiPopup;
+        _updates.IsChecked = _settings.CheckForUpdates;
         _trayIcon.SelectedIndex = Math.Max(0, Array.IndexOf(TrayIconValues, _settings.TrayIcon));
         _autostart.IsChecked = Autostart.Enabled;
         _filling = false;
@@ -413,6 +427,7 @@ public sealed class MainWindow : Window
         _settings.ShowPercent = _showPercent.IsChecked == true;
         _settings.ShowDpi = _showDpi.IsChecked == true;
         _settings.ShowDpiPopup = _dpiPopup.IsChecked == true;
+        _settings.CheckForUpdates = _updates.IsChecked == true;
         _settings.TrayIcon = TrayIconValues[Math.Clamp(_trayIcon.SelectedIndex, 0, TrayIconValues.Length - 1)];
 
         // The urgent level cannot be above the normal one: the sliders follow each other.

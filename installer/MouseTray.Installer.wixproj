@@ -1,0 +1,21 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    The Windows installer. Built on Windows only (CI does it):
+      dotnet build installer/MouseTray.Installer.wixproj -c Release -p:AppDir=<folder with the published programs>
+    AppDir must be an absolute path. The version comes from Directory.Build.props, or from -p:Version=.
+  -->
+  <PropertyGroup>
+    <OutputName>MouseTray-$(Version)-win-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <DefineConstants>AppDir=$(AppDir);ProductVersion=$(Version)</DefineConstants>
+    <!--
+      An install for one user, in that user's own folders, needs no administrator rights. These three checks
+      assume files in a user's folders are tracked by a registry value each; Windows removes them fine without.
+    -->
+    <SuppressIces>ICE38;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

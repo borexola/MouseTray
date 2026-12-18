@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Builds MouseTray and installs it for the current user. No sudo.
-#   build/install.sh            build, test, install, (re)start the tray app
-#   build/install.sh --remove   stop it and remove everything it installed (settings and profile backups stay)
+# Installs MouseTray for the current user. No sudo.
+#   install.sh            install and (re)start the tray app. Run again with a newer version to update.
+#   install.sh --remove   stop it and remove everything it installed (settings and profile backups stay)
+# From a release download (the programs are next to this file) it installs those. From the source tree
+# (build/install.sh) it builds and tests first, which needs the .NET 10 SDK and gcc.
 set -euo pipefail
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$HOME/.local/share/mousetray"
 bin="$HOME/.local/bin"
 desktop="$HOME/.local/share/applications/mousetray.desktop"
@@ -25,19 +27,26 @@ if [[ "${1:-}" == "--remove" ]]; then
     exit 0
 fi
 
-cd "$repo"
-out="$repo/artifacts/app"
-rm -rf "$out"
-dotnet test tests/MouseTray.Core.Tests -c Release --nologo -v q
-dotnet publish src/MouseTray.Daemon -c Release -r linux-x64 -o "$out" --nologo -v q
-dotnet publish src/MouseTray.Gui -c Release -r linux-x64 -o "$out" --nologo -v q
-rm -f "$out"/*.pdb "$out"/*.dbg
+if [[ -x "$here/mousetray" && -x "$here/mousetray-gui" ]]; then
+    out="$here"
+    pictures="$here/icons"
+else
+    repo="$(cd "$here/.." && pwd)"
+    cd "$repo"
+    out="$repo/artifacts/app"
+    pictures="$repo/assets/icons"
+    rm -rf "$out"
+    dotnet test tests/MouseTray.Core.Tests -c Release --nologo -v q
+    dotnet publish src/MouseTray.Daemon -c Release -r linux-x64 -o "$out" --nologo -v q
+    dotnet publish src/MouseTray.Gui -c Release -r linux-x64 -o "$out" --nologo -v q
+    rm -f "$out"/*.pdb "$out"/*.dbg
+fi
 
 stop
 mkdir -p "$app" "$bin" "$(dirname "$desktop")" "$(dirname "$autostart")"
-cp -f "$out"/* "$app"/
+find "$out" -maxdepth 1 -type f ! -name install.sh -exec cp -f {} "$app"/ \;
 ln -sf "$app/mousetray" "$bin/mousetray"
-for png in "$repo"/assets/icons/mousetray-*.png; do
+for png in "$pictures"/mousetray-*.png; do
     size="$(basename "$png" .png)"; size="${size#mousetray-}"
     mkdir -p "$icons/${size}x${size}/apps"
     cp -f "$png" "$icons/${size}x${size}/apps/mousetray.png"

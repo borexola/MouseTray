@@ -11,6 +11,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // "--check-update [version]" asks for the newest release and leaves, without a window (see UpdateFetch).
+        if (args.Length >= 1 && args[0] == "--check-update") return UpdateFetch.Run(args.Length > 1 ? args[1] : null);
+
         // "--screenshots <folder>" opens the window, saves a picture of each tab and leaves: used to check the layout.
         string? shots = args.Length == 2 && args[0] == "--screenshots" ? args[1] : null;
         // "--write-icons <folder>" saves the app icon as picture files and leaves: run once when the drawing changes.
