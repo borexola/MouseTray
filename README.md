@@ -3,6 +3,8 @@
 A small tray app for Logitech mice on Linux and Windows. It shows the battery level in the tray, prompts you to
 charge, and sets DPI steps and button bindings. Written in C# on .NET 10.
 
+[![CI](https://github.com/borexola/MouseTray/actions/workflows/ci.yml/badge.svg)](https://github.com/borexola/MouseTray/actions/workflows/ci.yml) [Download the latest release](https://github.com/borexola/MouseTray/releases/latest)
+
 ![The MouseTray window on Linux: battery at 82%, DPI, report rate and the DPI step switcher](docs/screenshots/overview.png)
 
 | DPI steps and report rate | Button bindings | Settings |
@@ -25,8 +27,8 @@ charge, and sets DPI steps and button bindings. Written in C# on .NET 10.
 - A window for DPI steps, report rate and button bindings. They are stored in the mouse's onboard profile, so
   they work with no software running. Every write saves the old profile to a backup first, then reads the new
   one back to verify it.
-- Two programs: `mousetray`, the tray app, is always on and uses about 9 MB of memory on Linux.
-  `mousetray-gui`, the window, runs only while it is open.
+- Two programs: `mousetray`, the tray app, is always on and uses about 9 MB of memory on Linux and about 12 MB
+  on Windows. `mousetray-gui`, the window, runs only while it is open.
 
 ## Which devices
 
@@ -44,38 +46,51 @@ What you get depends on the device:
 
 Needs the kernel's `hid-logitech-dj` and `hid-logitech-hidpp` drivers (on stock kernels), read and write access
 to the device's `hidraw` node (desktop distributions grant this to the logged-in user), and a tray that shows
-StatusNotifierItem icons (on GNOME, the AppIndicator extension). To build: the .NET 10 SDK and `gcc`.
+StatusNotifierItem icons (on GNOME, the AppIndicator extension).
+
+From a [release](https://github.com/borexola/MouseTray/releases) (x64, glibc 2.35 or newer, which is Ubuntu 22.04
+and later), download `MouseTray-<version>-linux-x64.tar.gz` and run:
 
 ```bash
-build/install.sh
+tar -xzf MouseTray-*-linux-x64.tar.gz
+cd MouseTray-*-linux-x64
+./install.sh
 ```
 
-This runs the tests, builds both programs, installs them into `~/.local/share/mousetray` with a `mousetray` link
-in `~/.local/bin`, and adds an app list entry and a login autostart entry. No sudo. `build/install.sh --remove`
-undoes it.
+From source (needs the .NET 10 SDK and `gcc`), run `build/install.sh`; it runs the tests and builds first.
+
+Both install into `~/.local/share/mousetray` with a `mousetray` link in `~/.local/bin`, and add an app list entry
+and a login autostart entry. No sudo. `install.sh --remove` undoes it.
 
 ## Install on Windows
 
-Windows 10 or 11, 64-bit. Nothing to install first: the programs carry the .NET runtime inside them.
+Windows 10 or 11, 64-bit. Download `MouseTray-<version>-win-x64.msi` from the
+[latest release](https://github.com/borexola/MouseTray/releases/latest) and open it. It installs for the current
+user only, with no administrator rights, adds a Start menu entry, starts at login and starts the tray app.
 
-On Linux, `build/package-windows.sh` builds `artifacts/MouseTray-windows.zip`. On the Windows PC, unpack it and run:
+The installer is not signed, so Windows shows "Windows protected your PC": choose "More info", then "Run anyway".
 
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
-```
-
-This copies the programs to `%LOCALAPPDATA%\Programs\MouseTray`, adds a Start menu entry, sets it to start at login
-and starts it. No administrator rights. `install.ps1 -Remove` undoes it.
+To remove it: Settings, Apps, Installed apps, MouseTray, Uninstall. Settings and profile backups stay.
 
 On Windows 11 a new tray icon goes into the overflow (the `^`); drag it onto the taskbar to keep it in view.
 Logitech G HUB can run next to it, but both write to the same mouse, so change DPI steps and buttons in only one.
 
+## Updating
+
+The app asks GitHub once a day for the newest release. When there is one it shows a notification, a line in the
+tray menu and a button in the window; each opens the release page. It can be turned off in Settings. Nothing but
+the app's name and version is sent.
+
+To update, install the newer version over the old one: open the new .msi on Windows, run the new `install.sh` on
+Linux. Settings are kept.
+
 ## What has been tried
 
 - Real hardware: one mouse, a G502 X LIGHTSPEED on its receiver, on Linux (Ubuntu 26.04, GNOME, Wayland).
-- Windows: a Windows Server 2025 VM with no Logitech device. Tried there: install, removal, start at login, one
-  copy only, tray icon, prompt, pill, menu (with the made-up mouse of `mousetray --demo`) and the window.
-  Talking to a real mouse on Windows has not been tried.
+- Windows: the installer from CI, in a Windows Server 2025 VM with no Logitech device. Tried there: install,
+  install again over a running copy, removal with both programs open, start at login, one copy only, tray icon,
+  prompt, pill, menu (with the made-up mouse of `mousetray --demo`) and the window. Talking to a real mouse on
+  Windows has not been tried.
 - Other mice, cable, Bluetooth, Unifying and Bolt receivers: written from the published protocol and checked
   only against made-up devices in the tests.
 
@@ -94,4 +109,3 @@ Logitech G HUB can run next to it, but both write to the same mouse, so change D
 - Profiles with per-axis DPI (newer formats) are shown as not editable.
 - Macros and lighting are left as they are; they cannot be edited here.
 - The window works on one device at a time: the first one that answers.
-- The Windows programs are built on Linux and not compiled ahead of time, so the tray app uses more memory there.

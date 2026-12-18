@@ -9,7 +9,7 @@ Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue
 New-Item $t, $out -ItemType Directory -Force | Out-Null
 Copy-Item "$src\MouseTray.msi" $t
 function Msi($arguments) { $p = Start-Process msiexec -ArgumentList $arguments -Wait -PassThru; "  msiexec exit $($p.ExitCode)" }
-function Listed { @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'MouseTray' | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }) -join '; ' }
+function Listed { @(Get-Package -Name MouseTray -ProviderName msi -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Version)" }) -join '; ' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);'
 # A real click of a mouse button at a place on the screen (2/4: left down/up, 8/16: right).
@@ -28,6 +28,18 @@ function Mine($name) { @(Get-Process $name -ErrorAction SilentlyContinue | Where
 function RunValue { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).MouseTray }
 
 "windows: $((Get-CimInstance Win32_OperatingSystem).Caption), user $env:USERNAME, session $((Get-Process -Id $PID).SessionId)"
+if (Test-Path "$src\MouseTray-old.msi") {
+    Copy-Item "$src\MouseTray-old.msi" $t
+    "--- an older version first, then the update over it while it runs"
+    Msi "/i `"$t\MouseTray-old.msi`" /qn /norestart"
+    Start-Sleep 3
+    "old one: listed '$(Listed)', tray app running $((Mine mousetray).Count)"
+    Say "$app\mousetray.exe" '--version'
+    "  what the old version learns from GitHub:"
+    Say "$app\mousetray-gui.exe" '--check-update'
+    "  kept: $((Get-Content "$env:APPDATA\MouseTray\update.txt" -ErrorAction SilentlyContinue) -join ' | ')"
+    '{"LowPercent":33}' | Set-Content "$env:APPDATA\MouseTray\settings.json" -Encoding ASCII
+}
 "--- install (quiet, as this user, no elevation asked for by the installer)"
 Msi "/i `"$t\MouseTray.msi`" /qn /norestart /l*v `"$t\install.log`""
 Start-Sleep 4
@@ -36,6 +48,7 @@ Start-Sleep 4
 "run key: $(RunValue)"
 "settings folder: $(Test-Path "$env:APPDATA\MouseTray")"
 "listed in Installed apps: $(Listed)"
+if (Test-Path "$t\MouseTray-old.msi") { "settings kept through the update: $((Get-Content "$env:APPDATA\MouseTray\settings.json" -ErrorAction SilentlyContinue) -join '')" }
 "--- version";  Say "$app\mousetray.exe" '--version'
 "--- hid";      Say "$app\mousetray.exe" '--hid'
 "--- status";   Say "$app\mousetray.exe" '--status --paths'

@@ -15,6 +15,8 @@ msi="${1:?give the installer file}"
 stage="s$(date +%H%M%S)" # a new name each time: a Windows client caches folder listings
 mkdir -p "$STAGE_DIR/$stage/out"
 cp "$msi" "$STAGE_DIR/$stage/MouseTray.msi"
+# OLD_MSI=<file>: install that older version first, so the run shows a real update.
+[[ -n "${OLD_MSI:-}" ]] && cp "$OLD_MSI" "$STAGE_DIR/$stage/MouseTray-old.msi"
 job="$(mktemp --suffix=.ps1)"
 STAGE="$STAGE_UNC\\$stage" python3 -I -c 'import os,sys; sys.stdout.write(open(sys.argv[1]).read().replace("__STAGE__", os.environ["STAGE"]))' "$here/test.ps1" > "$job"
 "$VMJOB" "$job" "${2:-600}"
