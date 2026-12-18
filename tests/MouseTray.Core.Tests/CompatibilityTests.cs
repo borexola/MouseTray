@@ -87,7 +87,7 @@ public sealed class CompatibilityTests : IDisposable
     }
 
     [Fact]
-    public void An_empty_receiver_slot_is_told_apart_from_a_sleeping_device()
+    public void A_slot_with_no_device_on_it_now_is_told_apart_from_one_that_does_not_answer()
     {
         var where = new DeviceRef("receiver", 3, "Logitech wireless device", "", 0xC547, true) { Unlisted = true };
         var channel = new FakeChannel(new Dictionary<byte, FakeDevice>());
@@ -97,9 +97,10 @@ public sealed class CompatibilityTests : IDisposable
         // It asked the receiver to report connections, as a short report addressed to the receiver itself.
         Assert.Contains(channel.Written, r => r.Length == 7 && r[0] == 0x10 && r[1] == 0xFF && r[2] == 0x80 && r[3] == 0x00);
 
+        // (A real receiver gives that same error for a paired mouse in deep sleep: seen on a G502 X receiver.)
         var asleep = new FakeDevice { Awake = false };
         using var sleeping = new LogiDevice(where with { Index = 1 }, 0x0B, new FakeChannel(new Dictionary<byte, FakeDevice> { [1] = asleep }));
-        // No answer at all: nothing says the slot is empty.
+        // No answer at all: nothing says there is no device.
         Assert.Throws<TimeoutException>(() => sleeping.Hid.Request(0, 1, stackalloc byte[] { 0, 0, 0x5A }, timeoutMs: 60));
         Assert.False(sleeping.Absent);
     }
@@ -150,6 +151,61 @@ public sealed class CompatibilityTests : IDisposable
             watcher.Stop();
             Assert.True(thread.Join(5000));
         }
+    }
+
+    [Fact]
+    public void A_listed_mouse_that_is_asleep_at_the_start_is_shown_as_asleep()
+    {
+        // As on Linux: the system lists the receiver's one device by name; the receiver says nothing is connected.
+        var host = new ListedHost();
+        Host.Current = host;
+        try
+        {
+            var watcher = new DeviceWatcher(0x0D);
+            IReadOnlyList<DeviceStatus>? seen = null;
+            using var got = new ManualResetEventSlim();
+            watcher.Changed += (devices, _) =>
+            {
+                seen = devices;
+                if (devices.Count > 0) got.Set();
+            };
+            var thread = new Thread(watcher.Run) { IsBackground = true };
+            thread.Start();
+            try
+            {
+                Assert.True(got.Wait(5000), "the sleeping mouse was not published");
+                var only = Assert.Single(seen!);
+                Assert.Equal("Logitech G502 X LS", only.Name);
+                Assert.False(only.Online);
+                Assert.Null(only.Battery);
+                Assert.Equal("asleep or off", only.BatteryText());
+            }
+            finally
+            {
+                watcher.Stop();
+                Assert.True(thread.Join(5000));
+            }
+        }
+        finally
+        {
+            host.CleanUp();
+            Host.Current = _host;
+        }
+    }
+
+    /// <summary>A receiver whose one device the system lists, with nothing connected.</summary>
+    private sealed class ListedHost : Host
+    {
+        private readonly FakeHost _inner = new();
+
+        public override List<DeviceRef> Scan() => new() { new DeviceRef("receiver", 1, "Logitech G502 X LS", "", 0x409F, true) };
+        public override IHidChannel Open(DeviceRef where) => new FakeChannel(new Dictionary<byte, FakeDevice>());
+        public override IEventLoop CreateLoop() => _inner.Loop;
+        public override string SettingsFolder => _inner.SettingsFolder;
+        public override string ProgramFile(string name) => name;
+        public override bool AutostartEnabled => false;
+        public override void SetAutostart(bool enabled, string trayProgram) { }
+        public void CleanUp() => _inner.CleanUp();
     }
 
     [Fact]

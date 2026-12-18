@@ -56,7 +56,10 @@ public sealed class LogiDevice : IDisposable
     public HidppDevice Hid => _hid;
     public bool Connected { get; private set; }
 
-    /// <summary>After a failed <see cref="Connect"/>: true when the receiver said that nothing is paired in this slot.</summary>
+    /// <summary>
+    /// After a failed <see cref="Connect"/>: true when the receiver said that no device is on this slot right now.
+    /// It says the same for a slot nothing is paired to and for a paired device that is asleep or switched off.
+    /// </summary>
     public bool Absent { get; private set; }
     public string Name { get; private set; }
 
@@ -133,7 +136,7 @@ public sealed class LogiDevice : IDisposable
         }
         catch (HidppException ex)
         {
-            Absent = ex.FromReceiver && ex.Code == 0x08; // "unknown device"
+            Absent = ex.FromReceiver && ex.Code == 0x08; // "unknown device": not connected now
             return false;
         }
         catch (TimeoutException) { return false; }

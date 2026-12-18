@@ -35,7 +35,10 @@ if (Test-Path "$src\MouseTray-old.msi") {
     Start-Sleep 3
     "old one: listed '$(Listed)', tray app running $((Mine mousetray).Count)"
     Say "$app\mousetray.exe" '--version'
-    "  what the old version learns from GitHub:"
+    "  waiting for its own first look for a newer release (45 s after it starts)"
+    Start-Sleep 58; Shot 'update-notice'
+    "  kept by the tray app's own check: $((Get-Content "$env:APPDATA\MouseTray\update.txt" -ErrorAction SilentlyContinue) -join ' | ')"
+    "  what the old version learns from GitHub when asked by hand:"
     Say "$app\mousetray-gui.exe" '--check-update'
     "  kept: $((Get-Content "$env:APPDATA\MouseTray\update.txt" -ErrorAction SilentlyContinue) -join ' | ')"
     '{"LowPercent":33}' | Set-Content "$env:APPDATA\MouseTray\settings.json" -Encoding ASCII

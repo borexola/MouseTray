@@ -32,7 +32,7 @@ public sealed record DeviceStatus(string Key, string Name, int Kind, bool Online
 /// </summary>
 public sealed class DeviceWatcher
 {
-    private const int OfflineRetryMs = 60_000, EmptySlotRetryMs = 30 * 60_000;
+    private const int OfflineRetryMs = 60_000, EmptySlotRetryMs = 5 * 60_000;
 
     private readonly byte _softwareId;
     private readonly List<Tracked> _devices = new();
@@ -226,8 +226,11 @@ public sealed class DeviceWatcher
             if (!dev.Connected && !dev.Connect())
             {
                 SetOffline(t, now);
-                // Nothing is paired in this slot. A device that is paired later announces itself, which brings us back.
-                if (dev.Absent) t.NextPoll = now + EmptySlotRetryMs;
+                // A slot the system does not vouch for, with no device on it now: empty, or its device is asleep. A
+                // device that wakes or is paired announces itself, which brings us back at once; the slow asking is
+                // only for a notice that got lost. (A device the system lists keeps the normal pace.)
+                if (dev.Absent && t.Ref.Unlisted) t.NextPoll = now + EmptySlotRetryMs;
+                else if (dev.Absent) { }
                 // A device that has not answered once yet may just have been busy with another program: ask again soon.
                 else if (t.ConnectTries++ < 6) t.NextPoll = now + 5000;
                 return;
@@ -334,8 +337,9 @@ public sealed class DeviceWatcher
         var signature = new StringBuilder();
         foreach (var t in _devices)
         {
-            // A device that has never answered is one we know nothing about yet: an empty receiver slot looks the same.
-            if (!t.Device.Connected) continue;
+            // A device that has never answered is one we know nothing about: an empty receiver slot looks the same.
+            // The exception is a receiver's device that the system itself lists: that one exists, and is asleep or off.
+            if (!t.Device.Connected && !(t.Ref.ViaReceiver && !t.Ref.Unlisted && t.Device.Absent)) continue;
             var s = Status(t);
             if (t.Online && t.Dpi is { } dpi && dpi != t.AnnouncedDpi)
             {

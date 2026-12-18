@@ -179,7 +179,8 @@ internal static class Program
                 using var device = new LogiDevice(where, StatusSoftwareId);
                 if (!device.Connect())
                 {
-                    if (!device.Absent) Console.WriteLine($"{where.SysName} ({where.Node}, slot {where.Index}): asleep, off, or not an HID++ 2.0 device");
+                    // A slot nobody vouches for that is silent is most likely empty: say nothing about it.
+                    if (!(device.Absent && where.Unlisted)) Console.WriteLine($"{where.SysName} ({where.Node}, slot {where.Index}): asleep, off, or not an HID++ 2.0 device");
                     continue;
                 }
                 Console.WriteLine($"{device.Name} ({where.Node}, slot {where.Index})");
