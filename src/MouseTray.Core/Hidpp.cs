@@ -64,6 +64,11 @@ public sealed class HidppDevice : IDisposable
     public byte Index { get; }
     public IHidChannel Channel => _channel;
 
+    /// <summary>
+    /// When set, gets every HID++ report read from any device, with the slot of the reader. For "--watch" only.
+    /// </summary>
+    public static Action<byte, byte[]>? Trace { get; set; }
+
     /// <summary>Events that arrived while reading. The owner takes them out.</summary>
     public Queue<HidppMessage> Events { get; } = new();
 
@@ -131,6 +136,7 @@ public sealed class HidppDevice : IDisposable
             int n = _channel.Read(buf);
             if (n == 0) break;
             if (n < 7 || (buf[0] != 0x10 && buf[0] != 0x11)) continue; // mouse movement, keys and the like
+            Trace?.Invoke(Index, buf[..Math.Min(n, 20)].ToArray());
             if (Index != 0xFF && buf[1] != Index) continue;           // another device on the same receiver
             var raw = new byte[20];
             buf[..Math.Min(n, 20)].CopyTo(raw);

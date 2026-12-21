@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <Product>MouseTray</Product>
     <Copyright>Copyright (c) 2026 borexola. PolyForm Noncommercial License 1.0.0; commercial use needs a license.</Copyright>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

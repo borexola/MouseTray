@@ -314,6 +314,9 @@ public sealed class DeviceWatcher
                     if (index < t.Steps.Length) t.Dpi = t.Steps[index];
                     else t.NextPoll = Math.Min(t.NextPoll, now + 100);
                 }
+                // Anything else a mouse says by itself may be a DPI change in a form not known here (a mouse that
+                // is driven by other software, or a newer feature): ask it, once things have settled.
+                else if (t.Device.HasDpi) t.NextPoll = Math.Min(t.NextPoll, now + 150);
             }
         }
         catch (IOException)

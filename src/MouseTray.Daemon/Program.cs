@@ -34,6 +34,8 @@ internal static class Program
                     return 0;
                 case "--status":
                     return PrintStatus(args);
+                case "--watch":
+                    return Watch(args);
                 case "--autostart":
                     // "on" and "off" set starting at login; anything else only reports.
                     if (args.Length > 1 && args[1] is "on" or "off")
@@ -49,6 +51,7 @@ internal static class Program
                     Console.WriteLine("mousetray --status   print each device's battery and DPI, then exit");
                     Console.WriteLine("mousetray --status --paths   the same, and where each device was found");
                     Console.WriteLine("mousetray --autostart [on|off]   start at login, or say whether it does");
+                    Console.WriteLine("mousetray --watch [seconds]   write down everything the mouse says for a while (default 30), to find a fault");
                     if (OperatingSystem.IsWindows())
                     {
                         Console.WriteLine("mousetray --hid      list what Windows shows of every Logitech HID path (for a mouse that is not found)");
@@ -166,6 +169,66 @@ internal static class Program
         {
             Console.Error.WriteLine("cannot open the window: " + ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Follows the devices the way the tray app does and writes down every report they send and what is made
+    /// of it, into a text file. For finding out why something does not show on one computer.
+    /// </summary>
+    private static int Watch(string[] args)
+    {
+        int seconds = args.Length > 1 && int.TryParse(args[1], out int given) ? Math.Clamp(given, 5, 600) : 30;
+        string file = Path.Combine(Path.GetTempPath(), "mousetray-watch.txt");
+        using var output = new StreamWriter(file, false);
+        var clock = Stopwatch.StartNew();
+        var gate = new object();
+        void Say(string line)
+        {
+            lock (gate)
+            {
+                string stamped = $"{clock.ElapsedMilliseconds,6} {line}";
+                output.WriteLine(stamped);
+                output.Flush();
+                Console.WriteLine(stamped);
+            }
+        }
+
+        Say("MouseTray " + (typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown") + " on " + RuntimeInformation.OSDescription);
+        foreach (var where in Host.Current.Scan())
+            Say($"found: slot {where.Index}  product {where.ProductId:X4}  {where.SysName}  {where.Node}" + (where.ShortNode != null ? "  + short reports" : "") + (where.Unlisted ? "  (slot not listed by the system)" : ""));
+
+        string last = "";
+        long lastAt = -1000;
+        HidppDevice.Trace = (reader, raw) =>
+        {
+            string hex = Convert.ToHexString(raw);
+            lock (gate)
+            {
+                // Each slot of a receiver reads the same reports: once is enough.
+                if (hex == last && clock.ElapsedMilliseconds - lastAt < 60) return;
+                last = hex;
+                lastAt = clock.ElapsedMilliseconds;
+            }
+            Say("report " + hex);
+        };
+        var watcher = new DeviceWatcher(StatusSoftwareId);
+        watcher.Changed += (devices, _) =>
+        {
+            if (devices.Count == 0) Say("state: no device");
+            foreach (var d in devices)
+                Say($"state: {d.Name}  online {d.Online}  battery {(d.Battery is { } b ? b.Percent + "% " + b.Charge : "unknown")}  dpi {d.Dpi?.ToString() ?? "unknown"}  step {d.DpiIndex} of [{string.Join(',', d.DpiSteps)}]");
+        };
+        watcher.DpiChanged += d => Say($"DPI CHANGED to {d.Dpi}: the tray app shows the pill here");
+        var thread = new Thread(watcher.Run) { IsBackground = true, Name = "devices" };
+        thread.Start();
+        Say($"watching for {seconds} seconds: press the DPI button on the mouse a few times now");
+        Thread.Sleep(seconds * 1000);
+        watcher.Stop();
+        thread.Join(3000);
+        HidppDevice.Trace = null;
+        Say("done");
+        Console.WriteLine("Saved in " + file);
+        return 0;
     }
 
     private static int PrintStatus(string[] args)

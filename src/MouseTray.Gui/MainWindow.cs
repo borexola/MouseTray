@@ -32,6 +32,9 @@ public sealed class MainWindow : Window
     private readonly string? _screenshots;
     private readonly object _gate = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
+    /// <summary>Looks whether the mouse has said something (a DPI or profile button), which costs it nothing.</summary>
+    private readonly DispatcherTimer _listen = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private bool _listening;
     private LogiDevice? _device;
     private Settings _settings = Settings.Load();
     private bool _filling, _busy;
@@ -162,10 +165,27 @@ public sealed class MainWindow : Window
         };
         _quickSteps.Changed += async index => await SwitchStepAsync(index);
         _timer.Tick += async (_, _) => await RefreshLiveAsync();
+        _listen.Tick += async (_, _) => await ListenAsync();
+        // Minimising puts the window away: no task bar entry, nothing asked of the mouse. The tray icon, the
+        // start menu entry or starting the program again brings it back (see Front).
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != WindowStateProperty || WindowState != WindowState.Minimized || _screenshots != null) return;
+            _timer.Stop();
+            _listen.Stop();
+            Hide();
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty || !IsVisible || _device == null) return;
+            _timer.Start();
+            _listen.Start();
+        };
         Opened += async (_, _) => await StartAsync();
         Closed += (_, _) =>
         {
             _timer.Stop();
+            _listen.Stop();
             var device = _device;
             _device = null;
             if (device != null) Task.Run(() => { lock (_gate) device.Dispose(); });
@@ -507,6 +527,7 @@ public sealed class MainWindow : Window
             await RefreshLiveCoreAsync();
             await LoadProfilesAsync();
             _timer.Start();
+            _listen.Start();
         }
         catch (Exception ex) when (IsDeviceError(ex))
         {
@@ -517,6 +538,30 @@ public sealed class MainWindow : Window
             _busy = false;
         }
         if (_screenshots != null) await TakeScreenshotsAsync(_screenshots);
+    }
+
+    /// <summary>Shows a change made on the mouse itself at once, instead of at the next look every few seconds.</summary>
+    private async Task ListenAsync()
+    {
+        if (_busy || _listening || _device == null) return;
+        _listening = true;
+        try
+        {
+            bool spoke = await Io(d =>
+            {
+                d.Hid.Pump();
+                return d.Hid.Events.Count > 0;
+            });
+            if (spoke) await RefreshLiveAsync();
+        }
+        catch (Exception ex) when (IsDeviceError(ex))
+        {
+            // The slow look says what is wrong.
+        }
+        finally
+        {
+            _listening = false;
+        }
     }
 
     private async Task RefreshLiveAsync()

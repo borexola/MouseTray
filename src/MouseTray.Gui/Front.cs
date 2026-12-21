@@ -82,8 +82,8 @@ internal static class Front
 
     private static void Show(Window window, string token)
     {
+        window.Show(); // it is hidden after being minimised
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Show();
         window.Activate();
         if (OperatingSystem.IsLinux() && window.TryGetPlatformHandle() is { HandleDescriptor: "XID" } handle)
         {
