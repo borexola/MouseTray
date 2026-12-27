@@ -75,6 +75,9 @@ Shot 'tray-no-device'
 "--- autostart switch"
 Say "$app\mousetray.exe" '--autostart off'; "run key: $(RunValue)"
 Say "$app\mousetray.exe" '--autostart on';  "run key: $(RunValue)"
+"--- watch (no device here: it must still run and save its file)"
+Say "$app\mousetray.exe" '--watch 5' | ForEach-Object { $_ -replace 'Users\\[^\\]+', 'Users\<user>' }
+"watch file saved: $(Test-Path "$env:TEMP\mousetray-watch.txt")"; Remove-Item "$env:TEMP\mousetray-watch.txt" -Force -ErrorAction SilentlyContinue
 
 "--- demo (made-up mouse at 15%)"
 Mine mousetray | Stop-Process -Force; Start-Sleep 1

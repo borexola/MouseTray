@@ -68,7 +68,17 @@ public static class Discovery
             {
                 string childUevent = Path.Combine(child, "uevent");
                 if (!File.Exists(childUevent)) continue;
-                var c = ReadUevent(childUevent);
+                Dictionary<string, string> c;
+                try
+                {
+                    c = ReadUevent(childUevent);
+                }
+                // Not every folder here is a device: "driver" has a uevent file that nobody may read, and which
+                // folder comes first depends on the kernel. One that cannot be read must not hide the others.
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
                 if (!TryId(c, out string cv, out int cp) || cv != LogitechVendor) continue;
                 if (!c.TryGetValue("HID_PHYS", out string? phys)) continue;
                 int colon = phys.LastIndexOf(':');
